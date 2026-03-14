@@ -15,6 +15,8 @@ from .hotel import ROOM_TYPES, event_nights, room_type
 ROOM_CODES = {rt.name: i for i, rt in enumerate(ROOM_TYPES)}
 FEATURES = ["log_price_ref", "log_price_comp", "dow", "is_weekend", "month", "doy_sin", "doy_cos",
             "event", "room_code", "log_rooms"]
+# price slope per room type, for models that cannot find interactions themselves
+SLOPES = [f"log_price_ref_{rt.name}" for rt in ROOM_TYPES]
 # bookings can only fall as our price rises, whatever the other features say
 MONOTONE = {"log_price_ref": -1, "log_price_comp": -1}
 
@@ -34,6 +36,8 @@ def build(df: pd.DataFrame) -> pd.DataFrame:
     out["event"] = out["date"].isin(list(event_nights())).astype(int)
     out["room_code"] = out["room_type"].map(ROOM_CODES)
     out["log_rooms"] = np.log(out["room_type"].map(lambda n: room_type(n).rooms))
+    for rt in ROOM_TYPES:
+        out[f"log_price_ref_{rt.name}"] = out["log_price_ref"] * (out["room_type"] == rt.name)
     return out
 
 

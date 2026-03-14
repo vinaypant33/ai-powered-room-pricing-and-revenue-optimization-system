@@ -13,7 +13,7 @@ from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import OneHotEncoder, StandardScaler
 from xgboost import XGBRegressor
 
-from .features import FEATURES, MONOTONE, build
+from .features import FEATURES, MONOTONE, SLOPES, build
 
 
 class DemandModel:
@@ -30,14 +30,19 @@ class DemandModel:
 
 
 class PoissonGLM(DemandModel):
-    """Log-linear demand: a constant price elasticity per model, interpretable baseline."""
+    """Log-linear demand with its own price elasticity per room type.
+
+    A single shared price coefficient was off by up to 0.5 against the true
+    elasticities (standard guests are more price-sensitive than suite guests),
+    so the price term is interacted with the room type.
+    """
     name = "poisson_glm"
 
     def __init__(self, alpha: float = 1e-4):
         prep = ColumnTransformer([
             ("cat", OneHotEncoder(handle_unknown="ignore"), ["dow", "month", "room_code"]),
-            ("num", StandardScaler(), ["log_price_ref", "log_price_comp", "doy_sin", "doy_cos", "event",
-                                       "log_rooms"]),
+            ("num", StandardScaler(), ["log_price_comp", "doy_sin", "doy_cos", "event", "log_rooms"]),
+            ("slopes", "passthrough", SLOPES),
         ])
         self.pipe = make_pipeline(prep, PoissonRegressor(alpha=alpha, max_iter=3000))
 
@@ -46,6 +51,15 @@ class PoissonGLM(DemandModel):
 
     def _predict(self, X):
         return self.pipe.predict(X)
+
+    def fit(self, df: pd.DataFrame) -> "PoissonGLM":
+        X = build(df)
+        self._fit(X[FEATURES + SLOPES], X["sold"].to_numpy(float))
+        return self
+
+    def predict(self, df: pd.DataFrame) -> np.ndarray:
+        X = build(df)
+        return np.minimum(np.clip(self._predict(X[FEATURES + SLOPES]), 0, None), X["rooms"].to_numpy(float))
 
 
 class XGBDemand(DemandModel):
