@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}Performance{% endblock %}
+{% block content %}
+<h1>Performance</h1>
+<p class="lead">Last {{ window }} nights to {{ last_night }}, against the same nights a year earlier.</p>
+<div class="cards">
+  {% for c in cards %}
+  <div class="card"><div class="label">{{ c.label }}</div><div class="value">{{ c.value }}</div>
+    {% if c.delta is not none %}<div class="delta {{ 'up' if c.delta >= 0 else 'down' }}">{{ '%+.1f%%' % (c.delta * 100) }} vs last year</div>{% endif %}</div>
+  {% endfor %}
+</div>
+<div class="panel"><h2>RevPAR by month and room type</h2><p class="sub">Room revenue per available room night.</p>{{ revpar_chart }}</div>
+<div class="panel"><h2>By room type</h2><p class="sub">Whole history, {{ first_night }} to {{ last_night }}.</p>
+  <table><thead><tr><th>Room type</th><th class="n">Rooms</th><th class="n">Occupancy</th><th class="n">ADR</th><th class="n">RevPAR</th><th class="n">CPAR</th><th class="n">Sold-out nights</th><th class="n">Requests turned away</th></tr></thead>
+  <tbody>{% for r in by_type %}<tr><td>{{ r.room_type }}</td><td class="n">{{ r.rooms }}</td><td class="n">{{ '%.1f%%' % (r.occupancy * 100) }}</td><td class="n">${{ '%.0f' % r.adr }}</td><td class="n">${{ '%.0f' % r.revpar }}</td><td class="n">${{ '%.0f' % r.cpar }}</td><td class="n">{{ r.sold_out_nights }}</td><td class="n">{{ r.turned_away }}</td></tr>{% endfor %}</tbody></table>
+  <p class="note">CPAR = contribution per available room: revenue minus variable cost and an allocated fixed cost of ${{ fixed_cost }} per room night.</p>
+</div>
+{% endblock %}
