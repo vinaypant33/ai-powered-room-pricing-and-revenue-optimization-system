@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}Price response{% endblock %}
+{% block content %}
+<h1>Price response</h1>
+<p class="lead">{{ room }} on {{ date.strftime('%A %d %B %Y') }}: expected rooms sold (green) and expected contribution (gold) across the allowed rate range.</p>
+<form class="inline" method="get">
+  <label>Night <input type="date" name="date" value="{{ date.strftime('%Y-%m-%d') }}"></label>
+  <label>Room type <select name="room">{% for rt in room_types %}<option {{ 'selected' if rt == room }}>{{ rt }}</option>{% endfor %}</select></label>
+  <button>Show</button>
+</form>
+<div class="panel">{{ chart }}</div>
+<div class="grid2">
+  <div class="panel"><h2>Recommended</h2>
+    <table>
+      <tr><td>Rate</td><td class="n">${{ '%.0f' % best.price }}</td></tr>
+      <tr><td>Expected rooms sold</td><td class="n">{{ '%.1f' % best.exp_sold }} of {{ best.rooms }}</td></tr>
+      <tr><td>Expected revenue</td><td class="n">${{ '{:,.0f}'.format(best.exp_revenue) }}</td></tr>
+      <tr><td>Expected contribution</td><td class="n">${{ '{:,.0f}'.format(best.exp_contribution) }}</td></tr>
+    </table></div>
+  <div class="panel"><h2>Context</h2>
+    <table>
+      <tr><td>Rate card</td><td class="n">${{ '%.0f' % context.rate_card }}</td></tr>
+      <tr><td>Competitor set</td><td class="n">${{ '%.0f' % context.competitor_rate }}</td></tr>
+      <tr><td>Allowed range</td><td class="n">${{ '%.0f' % lo }} - ${{ '%.0f' % hi }}</td></tr>
+    </table>
+    <p class="note">This curve is for the room type on its own; the calendar also applies the rate fences between room types.</p></div>
+</div>
+{% endblock %}

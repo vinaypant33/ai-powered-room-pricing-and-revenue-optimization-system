@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}Pricing calendar{% endblock %}
+{% block content %}
+<h1>Pricing calendar</h1>
+<p class="lead">Recommended rates for the next {{ days }} nights from {{ start }}, maximising expected contribution
+  within the guard rails. Cell colour is expected occupancy; the small line shows the change against the rate card.</p>
+<div class="cards">
+  <div class="card"><div class="label">Expected occupancy</div><div class="value">{{ '%.0f%%' % (totals.occupancy * 100) }}</div></div>
+  <div class="card"><div class="label">Expected room revenue</div><div class="value">${{ '{:,.0f}'.format(totals.revenue) }}</div></div>
+  <div class="card"><div class="label">Average recommended rate</div><div class="value">${{ '%.0f' % totals.adr }}</div></div>
+  <div class="card"><div class="label">Nights priced above rate card</div><div class="value">{{ totals.above }} / {{ totals.cells }}</div></div>
+</div>
+<div class="panel calendar">
+  <table>
+    <thead><tr><th>Room type</th>{% for d in dates %}<th class="day {{ 'weekend' if d.weekday() in (4, 5) }}">{{ d.strftime('%a') }}<br>{{ d.strftime('%d %b') }}</th>{% endfor %}</tr></thead>
+    <tbody>
+    {% for rt in room_types %}
+      <tr><td><b>{{ rt }}</b></td>
+      {% for d in dates %}{% set c = cells[(rt, d)] %}
+        <td class="rate"><a href="{{ url_for('curve', date=d.strftime('%Y-%m-%d'), room=rt) }}" style="background: {{ shade(c.occupancy) }}"
+             title="Expected {{ '%.0f' % c.exp_sold }} of {{ c.rooms }} rooms; competitor ${{ '%.0f' % c.competitor_rate }}">
+          ${{ '%.0f' % c.price }}<small>{{ '%+.0f%%' % (c.vs_rate_card * 100) }}</small></a></td>
+      {% endfor %}</tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  <p class="note">Click a rate to see its price-response curve. Competitor rates come from a simulated rate-shopping feed.</p>
+</div>
+{% endblock %}
