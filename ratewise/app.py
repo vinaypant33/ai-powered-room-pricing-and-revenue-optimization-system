@@ -4,12 +4,12 @@ from __future__ import annotations
 import pandas as pd
 from flask import Flask, jsonify, render_template, request
 
-from .charts import grouped_columns, response_curve
+from .charts import grouped_columns, policy_bars, response_curve
 from .engine import Engine
 from .hotel import FIXED_COST_PER_ROOM_NIGHT, ROOM_TYPES
 from .kpis import by_room_type, demand_lost, monthly, summarize
 
-NAV = [("performance", "Performance"), ("pricing", "Pricing calendar"), ("curve", "Price response")]
+NAV = [("performance", "Performance"), ("pricing", "Pricing calendar"), ("curve", "Price response"), ("impact", "Impact")]
 
 
 def create_app(engine: Engine | None = None) -> Flask:
@@ -105,6 +105,22 @@ def create_app(engine: Engine | None = None) -> Flask:
         cols = ["date", "room_type", "price", "rate_card", "competitor_rate", "exp_sold", "occupancy",
                 "exp_revenue", "exp_contribution"]
         return jsonify(rec[cols].round(2).to_dict("records"))
+
+    @app.route("/impact")
+    def impact():
+        v = eng.validation
+        summary = v["policies"]["summary"]
+        rows = summary.set_index("policy")
+        return render_template(
+            "impact.html", summary=summary.to_dict("records"), model=rows.loc["model"], card=rows.loc["rate_card"],
+            bars=policy_bars([p.replace("_", " ") for p in summary["policy"]], summary["contribution"].tolist()),
+            accuracy=v["accuracy"].to_dict("records"), elasticity=v["elasticity"].to_dict("records"),
+            model_name=eng.model_name, holdout_start=eng.holdout_start, last_night=eng.last_night.date(),
+            n_nights=eng.test["date"].nunique())
+
+    @app.route("/api/impact")
+    def api_impact():
+        return jsonify(eng.validation["policies"]["summary"].to_dict("records"))
 
     @app.route("/api/kpis")
     def api_kpis():

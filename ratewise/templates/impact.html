@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}Impact{% endblock %}
+{% block content %}
+<h1>Impact on held-out nights</h1>
+<p class="lead">{{ n_nights }} nights from {{ holdout_start }} to {{ last_night }}. The demand model was trained only on
+  nights before {{ holdout_start }}; every policy is scored with the simulator's true demand curve.</p>
+<div class="cards">
+  <div class="card"><div class="label">Contribution lift vs rate card</div><div class="value">{{ '%+.1f%%' % (model.contribution_lift * 100) }}</div></div>
+  <div class="card"><div class="label">Revenue lift</div><div class="value">{{ '%+.1f%%' % (model.revenue_lift * 100) }}</div></div>
+  <div class="card"><div class="label">Share of oracle's gain</div><div class="value">{{ '%.0f%%' % (model.share_of_oracle_gain * 100) }}</div></div>
+  <div class="card"><div class="label">Occupancy</div><div class="value">{{ '%.0f%%' % (card.occupancy * 100) }} → {{ '%.0f%%' % (model.occupancy * 100) }}</div></div>
+</div>
+<div class="grid2">
+  <div class="panel"><h2>Contribution by policy</h2><p class="sub">Revenue minus variable and allocated fixed cost.</p>{{ bars }}</div>
+  <div class="panel"><h2>Policies</h2><p class="sub">Oracle = same optimiser and guard rails, but with the true demand curve.</p>
+    <table><thead><tr><th>Policy</th><th class="n">Occupancy</th><th class="n">ADR</th><th class="n">RevPAR</th><th class="n">Contribution</th></tr></thead>
+    <tbody>{% for r in summary %}<tr><td>{{ r.policy.replace('_', ' ') }}</td><td class="n">{{ '%.1f%%' % (r.occupancy * 100) }}</td><td class="n">${{ '%.0f' % r.adr }}</td><td class="n">${{ '%.0f' % r.revpar }}</td><td class="n">${{ '{:,.0f}'.format(r.contribution) }}</td></tr>{% endfor %}</tbody></table></div>
+</div>
+<div class="grid2">
+  <div class="panel"><h2>Demand model accuracy</h2><p class="sub">Rooms sold per night and room type on the held-out nights.</p>
+    <table><thead><tr><th>Model</th><th class="n">MAE (rooms)</th><th class="n">WAPE</th><th class="n">Bias</th></tr></thead>
+    <tbody>{% for r in accuracy %}<tr><td>{{ r.model }}{% if r.model == model_name %} <span class="pill">in use</span>{% endif %}</td><td class="n">{{ '%.2f' % r.mae }}</td><td class="n">{{ '%.1f%%' % (r.wape * 100) }}</td><td class="n">{{ '%+.1f%%' % (r.bias * 100) }}</td></tr>{% endfor %}</tbody></table></div>
+  <div class="panel"><h2>Price elasticity: learned vs true</h2><p class="sub">Median arc elasticity of rooms sold at ±5% of the night's price, nights below capacity.</p>
+    <table><thead><tr><th>Room type</th><th class="n">Learned</th><th class="n">True</th><th class="n">Error</th></tr></thead>
+    <tbody>{% for r in elasticity %}<tr><td>{{ r.room_type }}</td><td class="n">{{ '%.2f' % r.model }}</td><td class="n">{{ '%.2f' % r.true }}</td><td class="n">{{ '%+.2f' % r.error }}</td></tr>{% endfor %}</tbody></table></div>
+</div>
+{% endblock %}
