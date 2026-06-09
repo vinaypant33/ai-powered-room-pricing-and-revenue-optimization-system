@@ -70,14 +70,19 @@ def expected_requests(rt: RoomType, dates: pd.DatetimeIndex, price, competitor_r
     return rt.base_demand * season_index(dates) * own * relative
 
 
-def expected_sold(rt: RoomType, dates: pd.DatetimeIndex, price, competitor_rate) -> np.ndarray:
-    """E[min(capacity, Poisson(requests after cancellations))], computed exactly:
-    E[min(C, X)] = sum over k = 0..C-1 of P(X > k)."""
-    lam = np.atleast_1d(expected_requests(rt, dates, price, competitor_rate) * (1 - CANCEL_RATE))
-    k = np.arange(rt.rooms)
-    log_fact = np.cumsum(np.log(np.maximum(k, 1)))
+def expected_capped(lam, capacity) -> np.ndarray:
+    """E[min(C, X)] for X ~ Poisson(lam): sum over k = 0..C-1 of P(X > k), per element."""
+    lam = np.atleast_1d(np.asarray(lam, float))
+    caps = np.broadcast_to(np.asarray(capacity, int), lam.shape)
     out = np.empty_like(lam)
-    for i, l in enumerate(lam):
+    for i, (l, c) in enumerate(zip(lam, caps)):
+        k = np.arange(c)
+        log_fact = np.cumsum(np.log(np.maximum(k, 1)))
         pmf = np.exp(-l + k * np.log(max(l, 1e-12)) - log_fact)
         out[i] = np.sum(1 - np.cumsum(pmf))
     return out
+
+
+def expected_sold(rt: RoomType, dates: pd.DatetimeIndex, price, competitor_rate) -> np.ndarray:
+    """Expected rooms sold: capacity-capped Poisson requests after cancellations."""
+    return expected_capped(expected_requests(rt, dates, price, competitor_rate) * (1 - CANCEL_RATE), rt.rooms)

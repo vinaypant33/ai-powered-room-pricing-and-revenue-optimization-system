@@ -1,7 +1,9 @@
 """Price-response (demand) models: rooms sold as a function of price and context.
 
-Predictions are capped at the room type's capacity, since a model of bookings
-should never sell the 61st standard room.
+The regressors predict the mean of an uncapped Poisson demand; the reported
+rooms sold is E[min(capacity, demand)]. Capping the mean instead (min(C, mean))
+over-states sales near capacity, because on some of those nights demand falls
+short, and it made the optimiser chase a kink at exactly full occupancy.
 """
 from __future__ import annotations
 
@@ -14,6 +16,7 @@ from sklearn.preprocessing import OneHotEncoder, StandardScaler
 from xgboost import XGBRegressor
 
 from .features import FEATURES, MONOTONE, SLOPES, build
+from .hotel import expected_capped
 
 
 class DemandModel:
@@ -26,7 +29,7 @@ class DemandModel:
 
     def predict(self, df: pd.DataFrame) -> np.ndarray:
         X = build(df)
-        return np.minimum(np.clip(self._predict(X[FEATURES]), 0, None), X["rooms"].to_numpy(float))
+        return expected_capped(np.clip(self._predict(X[FEATURES]), 0, None), X["rooms"].to_numpy())
 
 
 class PoissonGLM(DemandModel):
@@ -59,7 +62,7 @@ class PoissonGLM(DemandModel):
 
     def predict(self, df: pd.DataFrame) -> np.ndarray:
         X = build(df)
-        return np.minimum(np.clip(self._predict(X[FEATURES + SLOPES]), 0, None), X["rooms"].to_numpy(float))
+        return expected_capped(np.clip(self._predict(X[FEATURES + SLOPES]), 0, None), X["rooms"].to_numpy())
 
 
 class XGBDemand(DemandModel):
